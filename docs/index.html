@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Captix — Local-First QA Documentation Companion for Windows</title>
+  <meta name="description" content="Capture once. Document everything. A lightweight Windows tray app and Chromium companion that turns manual QA bugs into deterministic Markdown, GitHub Issues, Notion pages, Google Docs, and Playwright drafts." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none'%3E%3Crect x='2' y='2' width='44' height='44' rx='11' fill='%23111114' stroke='%233F3F46' stroke-width='2'/%3E%3Cpath d='M15 19V15H19M29 15H33V19M33 29V33H29M19 33H15V29' stroke='%23F4F4F5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='24' r='4.8' fill='%2322D3EE'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #09090b;
+      --bg-surface: #111114;
+      --bg-elevated: #18181c;
+      --bg-control: #222228;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --fg: #f4f4f5;
+      --fg-muted: #a1a1aa;
+      --fg-subtle: #71717a;
+      --accent: #22d3ee;
+      --accent-solid: #0891b2;
+      --accent-hover: #0e7490;
+      --accent-soft: rgba(34, 211, 238, 0.12);
+      --accent-border: rgba(34, 211, 238, 0.36);
+      --ok: #10b981;
+      --danger: #f43f5e;
+      --high: #fb923c;
+      --warn: #facc15;
+      --font-display: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, sans-serif;
+      --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "Consolas", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg-void);
+      color: var(--fg);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Navbar */
+    .nav {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(9, 9, 11, 0.82); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); }
+    .brand-word { font-family: var(--font-display); font-weight: 800; font-size: 17px; letter-spacing: -0.03em; }
+    .nav-links { display: flex; align-items: center; gap: 22px; }
+    .nav-links a { color: var(--fg-muted); text-decoration: none; font-size: 13px; font-weight: 500; transition: color 0.14s; }
+    .nav-links a:hover { color: var(--fg); }
+    @media (max-width: 720px) { .nav-links { display: none; } }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 16px; border-radius: 9px; font-size: 13.5px; font-weight: 600;
+      text-decoration: none; border: 1px solid var(--border-strong);
+      background: var(--bg-elevated); color: var(--fg); cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, transform 0.12s;
+    }
+    .btn:hover { background: var(--bg-control); border-color: rgba(255,255,255,0.24); transform: translateY(-1px); }
+    .btn-primary { background: var(--accent-solid); border-color: var(--accent-border); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent); }
+    .btn-sm { padding: 7px 12px; font-size: 12.5px; border-radius: 8px; }
+
+    /* Hero */
+    .hero {
+      padding: 76px 0 64px;
+      background:
+        radial-gradient(ellipse 68% 45% at 50% 0%, rgba(34, 211, 238, 0.12), transparent 72%),
+        radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: auto, 24px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .hero-center { text-align: center; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+    .version-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px; border-radius: 999px;
+      background: var(--bg-surface); border: 1px solid var(--border-strong);
+      font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-muted);
+      text-decoration: none;
+    }
+    .version-pill:hover { border-color: var(--accent-border); color: var(--fg); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+    h1 {
+      font-family: var(--font-display); font-size: clamp(34px, 5vw, 56px); font-weight: 800;
+      line-height: 1.07; letter-spacing: -0.035em; margin: 0;
+    }
+    .accent-text { color: var(--accent); }
+    .hero-sub {
+      margin: 0; max-width: 610px; font-size: 16px; color: var(--fg-muted); line-height: 1.6;
+    }
+    .cta-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+    .meta-note {
+      font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-subtle);
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center;
+    }
+
+    /* Studio Showcase Mockup */
+    .showcase {
+      margin: 48px auto 0;
+      border-radius: 14px; overflow: hidden;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72);
+    }
+    .win-bar {
+      height: 44px; padding: 0 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--bg-surface); border-bottom: 1px solid var(--border);
+    }
+    .pill-ok {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 500;
+      background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); color: #6ee7b7;
+    }
+    .kbd {
+      font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08); color: var(--fg-muted);
+    }
+    .studio-grid { display: grid; grid-template-columns: 1fr 340px; min-height: 410px; }
+    @media (max-width: 900px) { .studio-grid { grid-template-columns: 1fr; } }
+
+    .studio-canvas {
+      position: relative; display: flex; flex-direction: column;
+      background-color: var(--bg-void);
+      background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .telemetry {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px;
+      border-bottom: 1px solid var(--border); background: rgba(17, 17, 20, 0.88);
+    }
+    .t-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 6px; font-family: var(--font-mono); font-size: 10.5px;
+      background: var(--bg-elevated); border: 1px solid var(--border); color: var(--fg);
+    }
+    .t-chip.err { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.35); color: #fda4af; }
+    .t-chip.cyan { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+
+    .canvas-inner { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px 20px 68px; }
+    .mock-app {
+      position: relative; width: 100%; max-width: 580px; border-radius: 9px; overflow: hidden;
+      background: #f8fafc; color: #0f172a; border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+    }
+    .mock-top { display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: #e2e8f0; border-bottom: 1px solid #cbd5e1; }
+    .mock-addr { flex: 1; background: #fff; border-radius: 4px; padding: 2px 8px; font-family: var(--font-mono); font-size: 10.5px; color: #334155; }
+    .mock-grid { display: grid; grid-template-columns: 120px 1fr; min-height: 240px; }
+    .mock-side { background: #0f172a; color: #94a3b8; padding: 12px 10px; font-size: 11px; display: flex; flex-direction: column; gap: 5px; }
+    .mock-side-active { background: #1e293b; color: #fff; padding: 5px 7px; border-radius: 5px; font-weight: 600; }
+    .mock-page { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+    .mock-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .mock-in { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; font-size: 11.5px; }
+    .mock-btn { align-self: flex-start; padding: 6px 14px; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; font-size: 11.5px; border: none; }
+    .mock-alert { position: absolute; right: 12px; bottom: 12px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 7px 10px; border-radius: 7px; font-size: 11px; font-weight: 500; }
+
+    .anno-rect { position: absolute; left: 132px; top: 185px; width: 100px; height: 34px; border: 2.5px solid #f43f5e; border-radius: 5px; }
+    .anno-badge {
+      position: absolute; width: 20px; height: 20px; border-radius: 50%;
+      background: #f43f5e; color: #fff; border: 2px solid #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+    }
+    .anno-redact {
+      position: absolute; left: 356px; top: 136px; width: 196px; height: 26px; border-radius: 4px;
+      background: repeating-conic-gradient(#334155 0% 25%, #1e293b 0% 50%) 50% / 8px 8px;
+      border: 1.5px dashed var(--accent); display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 9px; color: #e2e8f0;
+    }
+
+    .float-dock {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 11px;
+      background: rgba(17, 17, 20, 0.92); backdrop-filter: blur(12px);
+      border: 1px solid var(--border-strong); color: var(--fg-muted);
+    }
+    .dock-i { width: 26px; height: 26px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+    .dock-i.on { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+
+    .studio-inspector {
+      border-left: 1px solid var(--border); background: var(--bg-surface);
+      display: flex; flex-direction: column;
+    }
+    .insp-head { padding: 12px 14px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .insp-tabs { display: flex; gap: 4px; }
+    .insp-tab {
+      padding: 7px 8px; border: none; border-bottom: 2px solid transparent; background: transparent;
+      color: var(--fg-muted); font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit;
+    }
+    .insp-tab.active { color: var(--fg); border-bottom-color: var(--accent); }
+    .insp-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    .step-card {
+      display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px;
+      background: var(--bg-void); border: 1px solid var(--border); border-radius: 8px; font-size: 12px;
+    }
+    .step-n {
+      width: 18px; height: 18px; border-radius: 5px; background: var(--bg-elevated);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 10px; color: var(--fg-muted); flex-shrink: 0;
+    }
+    .loc { font-family: var(--font-mono); font-size: 10.5px; color: var(--accent); display: block; margin-top: 2px; }
+    .sev-blocker {
+      display: inline-flex; padding: 2px 7px; border-radius: 5px; font-family: var(--font-mono);
+      font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+      background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.35); color: #fda4af;
+    }
+
+    /* Sections */
+    section { padding: 72px 0; border-bottom: 1px solid var(--border); }
+    .sec-eyebrow {
+      font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--accent); margin-bottom: 8px;
+    }
+    .sec-title {
+      font-family: var(--font-display); font-size: 28px; font-weight: 800; letter-spacing: -0.025em;
+      margin: 0 0 10px;
+    }
+    .sec-sub { margin: 0 0 32px; color: var(--fg-muted); max-width: 580px; font-size: 15px; }
+
+    .bento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 860px) { .bento { grid-template-columns: 1fr; } }
+    .feat-card {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 13px;
+      padding: 20px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .feat-icon {
+      width: 36px; height: 36px; border-radius: 9px;
+      background: var(--accent-soft); border: 1px solid var(--accent-border);
+      color: var(--accent); display: flex; align-items: center; justify-content: center;
+    }
+    .feat-card h3 { margin: 0; font-family: var(--font-display); font-size: 15.5px; font-weight: 700; }
+    .feat-card p { margin: 0; color: var(--fg-muted); font-size: 13.5px; }
+
+    .steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 860px) { .steps-grid { grid-template-columns: 1fr; } }
+    .step-box {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 13px;
+      padding: 20px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .step-tag { font-family: var(--font-mono); font-size: 11px; color: var(--accent); font-weight: 600; }
+    .step-box h3 { margin: 0; font-size: 15px; font-family: var(--font-display); }
+    .step-box p { margin: 0; color: var(--fg-muted); font-size: 13px; }
+
+    .privacy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 720px) { .privacy-grid { grid-template-columns: 1fr; } }
+    .priv-item {
+      display: flex; align-items: flex-start; gap: 12px; padding: 16px;
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 11px;
+    }
+    .priv-item strong { display: block; margin-bottom: 3px; font-size: 13.5px; }
+    .priv-item span { color: var(--fg-muted); font-size: 13px; }
+
+    /* Footer */
+    footer { padding: 36px 0 48px; color: var(--fg-subtle); font-size: 12.5px; }
+    .foot-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .foot-links { display: flex; gap: 18px; }
+    .foot-links a { color: var(--fg-muted); text-decoration: none; }
+    .foot-links a:hover { color: var(--fg); }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <svg width="28" height="28" viewBox="0 0 48 48" fill="none">
+          <rect x="2" y="2" width="44" height="44" rx="11" fill="#18181C" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>
+          <path d="M15 19V15H19M29 15H33V19M33 29V33H29M19 33H15V29" stroke="#F4F4F5" stroke-width="2.8" stroke-linecap="round"/>
+          <circle cx="24" cy="24" r="4.5" fill="#22D3EE"/>
+          <circle cx="24" cy="24" r="8.5" stroke="#22D3EE" stroke-opacity="0.32" stroke-width="1.5"/>
+        </svg>
+        <span class="brand-word">captix</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#setup">Quick Setup</a>
+        <a href="#privacy">Privacy</a>
+        <a href="https://github.com/rocketpuncher1000/captix-releases/releases">Releases</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" id="nav-download" href="https://github.com/rocketpuncher1000/captix-releases/releases/latest">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="container">
+        <div class="hero-center">
+          <a class="version-pill" id="release-pill" href="https://github.com/rocketpuncher1000/captix-releases/releases/latest">
+            <span class="dot"></span>
+            <span id="release-pill-text">Windows x64 · Tauri v2 + Chromium Companion</span>
+          </a>
+
+          <h1>Capture once.<br /><span class="accent-text">Document everything.</span></h1>
+
+          <p class="hero-sub">
+            A lightweight Windows system tray app and thin Chromium sensor for manual QA testers. Automatically capture steps to reproduce, DOM selectors, console errors, and failed API requests—then export locally or straight to GitHub, Notion, and Google Docs.
+          </p>
+
+          <div class="cta-row">
+            <a class="btn btn-primary" id="btn-exe" href="https://github.com/rocketpuncher1000/captix-releases/releases/latest">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span id="btn-exe-label">Download for Windows (x64)</span>
+            </a>
+            <a class="btn" id="btn-zip" href="https://github.com/rocketpuncher1000/captix-releases/releases/latest">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="21.17" y1="8" x2="12" y2="8"/><line x1="3.95" y1="6.06" x2="8.54" y2="14"/><line x1="10.88" y1="21.94" x2="15.46" y2="14"/></svg>
+              <span id="btn-zip-label">Chromium Companion (.zip)</span>
+            </a>
+          </div>
+
+          <div class="meta-note">
+            <span>Windows 10 / 11 (x64)</span>
+            <span>·</span>
+            <span>Chrome, Edge &amp; Brave</span>
+            <span>·</span>
+            <span>100% Local-First · Zero Cloud Lock-In</span>
+          </div>
+        </div>
+
+        <!-- Interactive Capture Studio Showcase -->
+        <div class="showcase">
+          <div class="win-bar">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <svg width="20" height="20" viewBox="0 0 48 48" fill="none">
+                <rect x="2" y="2" width="44" height="44" rx="11" fill="#18181C" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>
+                <path d="M15 19V15H19M29 15H33V19M33 29V33H29M19 33H15V29" stroke="#F4F4F5" stroke-width="2.8" stroke-linecap="round"/>
+                <circle cx="24" cy="24" r="4.5" fill="#22D3EE"/>
+              </svg>
+              <strong style="font-family:var(--font-display);font-size:13.5px;">captix</strong>
+              <span class="pill-ok">Chrome · 4 steps recorded</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="kbd">Alt+Shift+S</span>
+              <span class="kbd">Alt+Shift+R</span>
+              <span class="kbd">Alt+Shift+E</span>
+            </div>
+          </div>
+
+          <div class="studio-grid">
+            <div class="studio-canvas">
+              <div class="telemetry">
+                <span class="t-chip">/hr/payroll/loans</span>
+                <span class="t-chip err">POST /api/v1/hr/loans → 504</span>
+                <span class="t-chip cyan">1 Field Auto-Blurred</span>
+              </div>
+              <div class="canvas-inner">
+                <div class="mock-app">
+                  <div class="mock-top">
+                    <span style="width:7px;height:7px;border-radius:50%;background:#94a3b8;"></span>
+                    <span style="width:7px;height:7px;border-radius:50%;background:#94a3b8;"></span>
+                    <div class="mock-addr">https://app.example.com/hr/payroll/loans</div>
+                  </div>
+                  <div class="mock-grid">
+                    <div class="mock-side">
+                      <div style="font-weight:700;color:#fff;margin-bottom:4px;">Acme HR</div>
+                      <div>Employees</div>
+                      <div class="mock-side-active">Loans</div>
+                      <div>Reports</div>
+                    </div>
+                    <div class="mock-page">
+                      <div style="font-weight:700;font-size:14px;">New Employee Loan</div>
+                      <div class="mock-fields">
+                        <div class="mock-in">Dela Cruz, Juan</div>
+                        <div class="mock-in">5,000.00</div>
+                        <div class="mock-in">6 months</div>
+                        <div class="mock-in">••••••••</div>
+                      </div>
+                      <button class="mock-btn" type="button">Saving…</button>
+                      <div class="mock-alert">Something went wrong. Please try again.</div>
+                    </div>
+                  </div>
+                  <div class="anno-rect"></div>
+                  <div class="anno-badge" style="left:122px;top:176px;">1</div>
+                  <div class="anno-redact">AUTO-REDACTED</div>
+                </div>
+              </div>
+              <div class="float-dock" aria-hidden="true">
+                <span class="dock-i on"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/></svg></span>
+                <span class="dock-i"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
+                <span class="dock-i"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></span>
+                <span class="dock-i"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><line x1="2" y1="2" x2="22" y2="22"/></svg></span>
+              </div>
+            </div>
+
+            <div class="studio-inspector">
+              <div class="insp-head">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span class="sev-blocker">Blocker · S2</span>
+                  <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--fg-muted);">QA-4F9A</span>
+                </div>
+                <div class="insp-tabs">
+                  <button type="button" class="insp-tab active" onclick="showHeroTab('steps', this)">Steps (4)</button>
+                  <button type="button" class="insp-tab" onclick="showHeroTab('diag', this)">Diagnostics</button>
+                  <button type="button" class="insp-tab" onclick="showHeroTab('repro', this)">Playwright</button>
+                </div>
+              </div>
+
+              <div class="insp-body" id="hero-tab-steps">
+                <div class="step-card"><span class="step-n">1</span><div>Open <strong>Loans</strong><span class="loc">/hr/payroll/loans</span></div></div>
+                <div class="step-card"><span class="step-n">2</span><div>Click <strong>New loan</strong> (button)<span class="loc">[data-testid="new-loan"]</span></div></div>
+                <div class="step-card"><span class="step-n">3</span><div>Fill in <strong>Employee</strong> and <strong>Amount</strong><span class="loc" style="color:var(--fg-subtle);">values never recorded</span></div></div>
+                <div class="step-card"><span class="step-n">4</span><div>Click <strong>Save</strong> (button)<span class="loc">[data-testid="save-loan"]</span></div></div>
+              </div>
+
+              <div class="insp-body hidden" id="hero-tab-diag">
+                <div class="step-card" style="flex-direction:column;gap:4px;">
+                  <span style="font-size:10.5px;color:var(--fg-subtle);text-transform:uppercase;">Failed Network</span>
+                  <span style="font-family:var(--font-mono);font-size:11px;color:#fda4af;">POST /api/v1/hr/loans → 504 (60,012 ms)</span>
+                </div>
+                <div class="step-card" style="flex-direction:column;gap:4px;">
+                  <span style="font-size:10.5px;color:var(--fg-subtle);text-transform:uppercase;">Uncaught Exception</span>
+                  <span style="font-family:var(--font-mono);font-size:11px;color:#fda4af;">TypeError: Cannot read properties of undefined (reading 'id')</span>
+                </div>
+              </div>
+
+              <div class="insp-body hidden" id="hero-tab-repro">
+                <pre style="margin:0;padding:10px;border-radius:8px;background:var(--bg-void);border:1px solid var(--border);font-family:var(--font-mono);font-size:10.5px;color:#d4d4d8;white-space:pre-wrap;">test("QA-4F9A Loans: Save", async ({ page }) =&gt; {
+  await page.goto("/hr/payroll/loans");
+  await page.getByTestId("new-loan").click();
+  await page.getByTestId("save-loan").click();
+  expect(failed).toEqual([]);
+});</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEATURES -->
+    <section id="features">
+      <div class="container">
+        <div class="sec-eyebrow">Built for Manual QA &amp; Developers</div>
+        <h2 class="sec-title">Zero mental overhead. Developer-grade precision.</h2>
+        <p class="sec-sub">Stop rewriting steps from memory or chasing developers over missing URLs and console stack traces.</p>
+
+        <div class="bento">
+          <div class="feat-card">
+            <div class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></div>
+            <h3>Frozen-Display Region Snip</h3>
+            <p>Press <code>Alt+Shift+R</code> to freeze hover menus, open dropdowns, and fading toasts instantly, then crop at exact physical monitor DPI.</p>
+          </div>
+
+          <div class="feat-card">
+            <div class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></div>
+            <h3>Deep Web App Telemetry</h3>
+            <p>Extracts redacted URLs, <code>qa:*</code> route/source hints, failed <code>fetch</code>/<code>XHR</code> timings, console errors, and toast alerts via a thin Chromium sensor.</p>
+          </div>
+
+          <div class="feat-card">
+            <div class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>
+            <h3>Deterministic Step Recorder</h3>
+            <p>Maintains a passive 40-event ring buffer of clicks, SPA routes, and form fields—turning real actions into crisp numbered steps with locators.</p>
+          </div>
+
+          <div class="feat-card">
+            <div class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></div>
+            <h3>Burned-In Blur &amp; Auto-Redact</h3>
+            <p>Password inputs and credit-card fields open with locked blur overlays that are permanently baked into exported PNG pixels.</p>
+          </div>
+
+          <div class="feat-card">
+            <div class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></div>
+            <h3>Multi-Destination Export</h3>
+            <p>Export atomic local Markdown folders, GitHub Issues &amp; Repo PRs (with private-repo-safe asset hosting), Notion pages, and offline Google Docs <code>.docx</code>.</p>
+          </div>
+
+          <div class="feat-card">
+            <div class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+            <h3>Built for AI Coding Agents</h3>
+            <p>Every capture outputs canonical JSON, prompt-injection-guarded Markdown (<code>&lt;untrusted&gt;</code>), and draft Playwright repro tests ready for Claude Code or Cursor.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUICK SETUP -->
+    <section id="setup">
+      <div class="container">
+        <div class="sec-eyebrow">Quick Start</div>
+        <h2 class="sec-title">Up and running in under two minutes</h2>
+        <p class="sec-sub">No accounts, no cloud dashboards, and no workspace setup required.</p>
+
+        <div class="steps-grid">
+          <div class="step-box">
+            <span class="step-tag">STEP 01</span>
+            <h3>Install Captix Desktop</h3>
+            <p>Run the lightweight Tauri v2 Windows installer. Captix sits quietly in your system tray ready for global hotkeys.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-tag">STEP 02</span>
+            <h3>Pair Chromium Companion</h3>
+            <p>Load the companion extension in Chrome, Edge, or Brave and paste the one-time 6-character pairing code from Settings.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-tag">STEP 03</span>
+            <h3>Capture &amp; File</h3>
+            <p>Press <code>Alt+Shift+S</code> or <code>Alt+Shift+R</code> whenever a bug hits—annotate, trim steps, and export to GitHub, Notion, Docs, or Markdown.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRIVACY -->
+    <section id="privacy">
+      <div class="container">
+        <div class="sec-eyebrow">Privacy-First Architecture</div>
+        <h2 class="sec-title">Your QA data never touches a third-party cloud</h2>
+        <p class="sec-sub">Designed for teams working under strict client NDAs and internal compliance rules.</p>
+
+        <div class="privacy-grid">
+          <div class="priv-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <div>
+              <strong>Windows Credential Manager</strong>
+              <span>GitHub tokens, Notion integration tokens, and the loopback bridge secret are stored in the OS keyring—never in plain config files.</span>
+            </div>
+          </div>
+          <div class="priv-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            <div>
+              <strong>Zero Values, Zero HTTP Bodies</strong>
+              <span>Typed input text, passwords, cookies, request headers, and response payloads are never recorded. Sensitive URL query parameters are scrubbed automatically.</span>
+            </div>
+          </div>
+          <div class="priv-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+            <div>
+              <strong>Opt-In Per Testing Site</strong>
+              <span>Diagnostics and step recording only run on origins you explicitly enable in the companion popup.</span>
+            </div>
+          </div>
+          <div class="priv-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            <div>
+              <strong>Manual Update Checks Only</strong>
+              <span>Zero background telemetry. Captix checks GitHub Releases only when you click Check for Updates in Settings.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container foot-inner">
+      <div>Captix · Local-First QA Documentation Companion</div>
+      <div class="foot-links">
+        <a href="https://github.com/rocketpuncher1000/captix-releases/releases">All Releases</a>
+        <a href="https://github.com/rocketpuncher1000/captix-releases/issues">Report an Issue</a>
+        <a href="https://github.com/rocketpuncher1000/captix-releases">Release Repository</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    function showHeroTab(id, btn) {
+      ["steps", "diag", "repro"].forEach((t) => {
+        document.getElementById("hero-tab-" + t).classList.toggle("hidden", t !== id);
+      });
+      document.querySelectorAll(".insp-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    // Dynamically hydrate download buttons from the latest public release
+    fetch("https://api.github.com/repos/rocketpuncher1000/captix-releases/releases/latest", {
+      headers: { Accept: "application/vnd.github+json" },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rel) => {
+        if (!rel || !rel.tag_name) return;
+        const tag = rel.tag_name;
+        document.getElementById("release-pill-text").textContent = `Latest Release ${tag} · Windows x64 + Chromium Companion`;
+        document.getElementById("release-pill").href = rel.html_url;
+
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        const exe = assets.find((a) => /\.exe$/i.test(a.name));
+        const zip = assets.find((a) => /companion.*\.zip$/i.test(a.name));
+        if (exe) {
+          document.getElementById("btn-exe").href = exe.browser_download_url;
+          document.getElementById("nav-download").href = exe.browser_download_url;
+          document.getElementById("btn-exe-label").textContent = `Download ${tag} for Windows`;
+        }
+        if (zip) {
+          document.getElementById("btn-zip").href = zip.browser_download_url;
+          document.getElementById("btn-zip-label").textContent = `Chromium Companion (${tag})`;
+        }
+      })
+      .catch(() => undefined);
+  </script>
+</body>
+</html>
